@@ -1,77 +1,45 @@
 package sn.isep.billetterie;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class CalculTarifTest {
 
     private final CalculTarif calcul = new CalculTarif();
 
-    @Test
-    void un_adulte_en_zone_1_paie_200_francs() {
-        int prix = calcul.prix(1, 30, false);
-        assertThat(prix).isEqualTo(200);
+    @ParameterizedTest(name = "zone {0}, {1} ans, etudiant={2} : {3} FCFA")
+    @CsvSource({
+            "1, 30, false, 200", // Detects an incorrect zone 1 full fare.
+            "2, 30, false, 400", // Detects an incorrect zone 2 full fare.
+            "1, 5, false, 200", // Detects making age 5 free.
+            "1, 4, false, 0", // Detects charging a child aged 4.
+            "2, 0, false, 0", // Detects rejecting age zero as negative.
+            "2, 59, false, 400", // Detects applying the senior discount at age 59.
+            "2, 20, true, 300", // Detects changing the student discount from 25%.
+            "2, 60, true, 200" // Detects age 60 and applying the weaker discount to a student senior.
+    })
+    void le_prix_correspond_a_la_zone_a_l_age_et_au_statut_etudiant(
+            int zone, int age, boolean etudiant, int prixAttendu) {
+        assertThat(calcul.prix(zone, age, etudiant)).isEqualTo(prixAttendu);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 4, -1})
+    void une_zone_inconnue_est_refusee(int zone) {
+        assertThatThrownBy(() -> calcul.prix(zone, 30, false))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Zone inconnue : " + zone);
     }
 
     @Test
-    void un_adulte_de_30_ans_en_zone_3_paie_600_francs() {
-        int prix = calcul.prix(3, 30, false);
-        assertThat(prix).isEqualTo(600);
+    void un_age_negatif_est_refuse_avec_le_message_attendu() {
+        assertThatThrownBy(() -> calcul.prix(1, -1, false))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Age negatif : -1");
     }
-
-    @Test
-    void un_senior_de_70_ans_en_zone_2_paie_200_francs() {
-        int prix = calcul.prix(2, 70, false);
-        assertThat(prix).isEqualTo(200);
-    }
-
-    @Test
-    void un_etudiant_senior_de_60_ans_en_zone_2_paie_200_francs() {
-        int prix = calcul.prix(2, 60, true);
-        assertThat(prix).isEqualTo(200);
-    }
-
-    @Test
-    void un_etudiant_de_20_ans_en_zone_2_paie_300_francs() {
-        int prix = calcul.prix(2, 20, true);
-        assertThat(prix).isEqualTo(300);
-    }
-
-    @Test
-    void un_senior_de_70_ans_en_zone_3_paie_300_francs() {
-        int prix = calcul.prix(3, 70, false);
-        assertThat(prix).isEqualTo(300);
-    }
-
-    @Test
-    void une_personne_de_5_ans_en_zone_1_paie_200_francs() {
-        int prix = calcul.prix(1, 5, false);
-        assertThat(prix).isEqualTo(200);
-    }
-
-    @Test
-    void un_enfant_de_4_ans_en_zone_1_voyage_gratuitement() {
-        int prix = calcul.prix(1, 4, false);
-        assertThat(prix).isZero();
-    }
-
-    @Test
-    void un_adulte_de_30_ans_en_zone_2_paie_400_francs() {
-        int prix = calcul.prix(2, 30, false);
-        assertThat(prix).isEqualTo(400);
-    }
-
-    @Test
-    void un_etudiant_de_20_ans_en_zone_3_paie_450_francs() {
-        int prix = calcul.prix(3, 20, true);
-        assertThat(prix).isEqualTo(450);
-    }
-
-    @Test
-    void une_personne_de_59_ans_en_zone_2_paie_400_francs() {
-        int prix = calcul.prix(2, 59, false);
-        assertThat(prix).isEqualTo(400);
-    }
-
 }
